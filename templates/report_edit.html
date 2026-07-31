@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}编辑报告{% endblock %}
+{% block content %}
+<div class="crumb"><a href="{{ url_for('report_page') }}">报告中心</a> / {{ r.title }}</div>
+<h1>{{ r.title }}</h1>
+<div class="context-bar">
+  <span>范围：<b>{{ r.scope }}</b></span>
+  <span>数据截止日：<b>{{ content.metrics.cutoff }}</b></span>
+  <span>模型：<b>{{ content.model_version }}</b> / 阈值 <b>{{ content.threshold_version }}</b></span>
+  <span>状态：<b>{{ r.status }}</b></span>
+</div>
+<div class="grid2">
+  <div class="panel">
+    <h3>执行摘要（AI 生成 · 可编辑，确认后进入正式报告）</h3>
+    {% if request.args.get('polish_mode') == 'llm' %}
+    <div class="ai-note">来源：LLM 润色；数字已通过服务端一致性校验。请继续人工核对并确认。</div>
+    {% elif request.args.get('polish_mode') == 'template' %}
+    <div class="ai-note">降级状态：未配置/无法使用 LLM，已由可追溯规则模板重组段落，非 AI 功能不受影响。</div>
+    {% endif %}
+    <form method="post"><input type="hidden" name="_csrf" value="{{ CSRF_TOKEN }}">
+      <textarea name="summary_text" style="min-height:260px">{{ r.summary_text }}</textarea>
+      <p class="note">摘要中每个数字都来自系统计算并附证据位置；请核对后确认。确认动作将记录审计。</p>
+      <button class="btn ghost" type="submit"
+              formaction="{{ url_for('report_polish', report_id=r.id) }}">AI 润色（数字不变）</button>
+      <button class="btn">确认摘要并发布报告</button>
+      {% if r.summary_confirmed %}
+      <a class="btn ghost" href="{{ url_for('report_print', report_id=r.id) }}">打开打印版（下载 PDF）</a>
+      {% endif %}
+    </form>
+  </div>
+  <div class="panel">
+    <h3>报告将包含</h3>
+    <div class="kv">
+      <div><b>范围与口径</b>预测期 {{ content.metrics.window_days }} 天 · 覆盖率 {{ (content.metrics.coverage*100)|round(1) }}%</div>
+      <div><b>风险总览</b>高 {{ content.metrics.high_n }} / 中 {{ content.metrics.mid_n }} / 低 {{ content.metrics.low_n }} / 不可评分 {{ content.metrics.unscorable_n }}</div>
+      <div><b>重点组织</b>{{ content.depts|length }} 个部门对比{% if content.suppressed %}（{{ content.suppressed|length }} 个小样本组已抑制）{% endif %}</div>
+      <div><b>驱动因素</b>Top {{ content.drivers|length }}（附非因果声明）</div>
+      <div><b>行动进展</b>进行中 {{ content.actions.open }} · 已完成 {{ content.actions.done }}</div>
+      <div><b>限制说明</b>模型方案、适用边界与隐私规则（自动附录）</div>
+    </div>
+  </div>
+</div>
+{% endblock %}

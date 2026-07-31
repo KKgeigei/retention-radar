@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}风险洞察{% endblock %}
+{% block content %}
+<h1>风险洞察</h1>
+<div class="context-bar">
+  <span>预测期：<b>未来 {{ m.window_days }} 天</b></span>
+  <span>数据截止日：<b>{{ m.cutoff }}</b></span>
+  <span>当前层级：<b>{% if dept %}{{ dept }} → 团队{% else %}企业 → 部门{% endif %}</b></span>
+</div>
+{% if dept %}<div class="crumb"><a href="{{ url_for('insights') }}">全公司</a> / {{ dept }}</div>{% endif %}
+
+<div class="grid2">
+  <div>
+    <div class="panel">
+      <h3>{{ '团队' if dept else '部门' }}风险对比</h3>
+      <div class="chart-box"><canvas id="cmpChart"></canvas></div>
+      <table style="margin-top:12px">
+        <tr><th>{{ '团队' if dept else '部门' }}</th><th>人数</th><th>高</th><th>中</th><th>低</th><th>不可评分</th><th>高风险占比</th><th>风险构成</th>{% if not dept %}<th></th>{% endif %}</tr>
+        {% for d in depts %}
+        <tr>
+          <td><b>{{ d.department }}</b></td><td>{{ d.n }}</td>
+          <td>{{ d.high_n }}</td><td>{{ d.mid_n }}</td><td>{{ d.low_n }}</td><td>{{ d.uns_n }}</td>
+          <td><b>{{ (d.high_rate*100)|round(1) }}%</b></td>
+          <td style="min-width:120px">
+            <div class="progress-band" title="高{{ d.high_n }}/中{{ d.mid_n }}/低{{ d.low_n }}">
+              {% set total = d.scored_n if d.scored_n else 1 %}
+              <i style="width:{{ (d.high_n/total*100)|round(1) }}%;background:var(--high)"></i>
+              <i style="width:{{ (d.mid_n/total*100)|round(1) }}%;background:var(--mid)"></i>
+              <i style="width:{{ (d.low_n/total*100)|round(1) }}%;background:var(--low)"></i>
+            </div>
+          </td>
+          {% if not dept %}<td><a href="{{ url_for('insights', dept=d.department) }}">下钻 →</a></td>{% endif %}
+        </tr>
+        {% endfor %}
+      </table>
+      {% if suppressed %}
+      <div class="suppressed">人数不足（&lt;{{ min_group }}人）不展示细分：{{ suppressed|join('、') }}。连续交叉筛选同样受此规则约束。</div>
+      {% endif %}
+    </div>
+    {% if trend %}
+    <div class="panel">
+      <h3>趋势对比（历史快照重算）</h3>
+      <div class="chart-box"><canvas id="trendChart"></canvas></div>
+      <p class="note">{{ trend.note }}</p>
+    </div>
+    {% endif %}
+  </div>
+  <div>
+    <div class="panel">
+      <h3>主要驱动因素（相关性 · 非因果）</h3>
+      {% for d in drivers %}
+      <div class="driver">
+        <div class="rank">{{ loop.index }}</div>
+        <div>
+          <div class="t">{{ d.name }}</div>
+          <div class="e">{{ d.desc }}<br>覆盖 {{ (d.coverage*100)|round(0)|int }}% 中高风险人群</div>
+          <div class="evidence">依据：{{ d.evidence }}</div>
+        </div>
+      </div>
+      {% endfor %}
+      <p class="note">解释基于规则贡献汇总（方法见<a href="{{ url_for('model_card') }}">方案说明</a>）；因素相关性≠离职原因，进入个体行动前须人工复核。</p>
+    </div>
+    {% if u.role == 'hr_head' %}
+    <div class="panel">
+      <h3>把洞察转成组织级行动</h3>
+      <form method="post" action="{{ url_for('action_create_org') }}"><input type="hidden" name="_csrf" value="{{ CSRF_TOKEN }}">
+        <div class="form-row">
+          <div><label>行动类型（预置行动库·附研究依据）</label>
+            <select name="action_type">
+              {% for a in action_library %}<option value="{{ a.key }}">{{ a.name }}（{{ a.level }}）</option>{% endfor %}
+            </select></div>
+        </div>
+        <div class="form-row">
+          <div><label>目标组织</label><input name="org_target" value="{{ dept or '全公司' }}"></div>
+          <div><label>负责人</label><input name="owner" placeholder="如：HRBP-张三"></div>
+          <div><label>截止日期</label><input type="date" name="due_date"></div>
+        </div>
+        <div class="form-row"><div style="flex:1"><label>业务目标（默认取行动库模板）</label><input name="goal" style="width:100%" placeholder="留空使用行动库默认做法"></div></div>
+        <button class="btn small">创建组织级行动</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+new Chart(document.getElementById("cmpChart"),{type:"bar",
+  data:{labels:{{ depts|map(attribute='department')|list|tojson }},
+    datasets:[{label:"高风险占比%",data:{{ depts|map(attribute='high_rate')|list|map('float')|list|tojson }}.map(v=>Math.round(v*1000)/10),
+      backgroundColor:"#e14b4b"}]},
+  options:{indexAxis:"y",maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:"高风险占比 %"}}}}});
+{% if trend %}
+new Chart(document.getElementById("trendChart"),{type:"line",
+  data:{labels:{{ trend.points|map(attribute='snapshot')|list|tojson }},
+    datasets:[
+      {label:"平均风险指数",data:{{ trend.points|map(attribute='avg_risk')|list|tojson }},borderColor:"#e14b4b",tension:.3},
+      {label:"平均敬业度/100",data:{{ trend.points|map(attribute='avg_engagement')|list|tojson }}.map(v=>v?v/100:null),borderColor:"#1f1d3d",tension:.3}]},
+  options:{maintainAspectRatio:false,plugins:{legend:{position:"bottom"}}}});
+{% endif %}
+</script>
+{% endblock %}

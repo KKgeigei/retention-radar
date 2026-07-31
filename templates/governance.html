@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}治理与审计{% endblock %}
+{% block content %}
+<h1>治理与审计</h1>
+<p class="sub">员工代表/合规角色的只读视图：监督用途、隐私、权限拒绝与审计状态，不访问个体风险结果或业务备注。</p>
+
+<div class="cards">
+  <div class="card"><div class="k">审计事件</div><div class="v">{{ counts.values()|sum }}</div></div>
+  <div class="card hi"><div class="k">拒绝事件</div><div class="v">{{ counts.get('denied',0) }}</div><div class="d">越权访问由服务端拦截</div></div>
+  <div class="card"><div class="k">小样本阈值</div><div class="v">{{ min_group }}</div><div class="d">低于阈值不展示细分</div></div>
+</div>
+
+<div class="grid2-even">
+  <div class="panel">
+    <h3>用途与边界</h3>
+    <ul>
+      <li>系统仅用于留任风险识别、人工复核与改善行动，不自动作出雇佣决定。</li>
+      <li>姓名、联系方式和证件号等直接标识字段在导入时隔离，不进入评分或分析页面。</li>
+      <li>业务经理仅查看授权组织聚合；个体查看、问答和导出均执行服务端权限校验。</li>
+      <li>风险因素表示相关性而非因果关系，正式报告摘要须经人工确认。</li>
+    </ul>
+  </div>
+  <div class="panel">
+    <h3>治理控制状态</h3>
+    <div class="kv">
+      <div><b>最小权限</b>角色 × 组织范围 × 字段 × 操作</div>
+      <div><b>个体身份</b>匿名员工ID；经理与合规角色不可见个体风险</div>
+      <div><b>离线导出</b>仅HR负责人可生成经确认的聚合PDF</div>
+      <div><b>方案透明</b><a href="{{ url_for('model_card') }}">查看方法、特征、验证与限制</a></div>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <h3>只读审计事件（最近200条）</h3>
+  <table>
+    <tr><th>时间</th><th>操作者</th><th>角色</th><th>动作</th><th>对象</th><th>结果</th></tr>
+    {% for a in audits %}
+    <tr><td>{{ a.created_at }}</td><td>{{ a.actor }}</td><td>{{ a.role }}</td>
+      <td><code>{{ a.action }}</code></td><td>{{ a.object }}</td><td>{{ a.result }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

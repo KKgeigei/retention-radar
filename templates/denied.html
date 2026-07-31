@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}无权访问{% endblock %}
+{% block content %}
+<div class="empty">
+  <h2>无权访问</h2>
+  {% if page == '404' %}
+  <p class="sub">页面不存在。</p>
+  {% else %}
+  <p class="sub">当前角色（{{ ROLE_LABELS[u.role] if u else '未登录' }}）无权查看此内容。<br>
+  个体风险信息仅对授权复核角色开放；页面、搜索、导出与接口执行同一套服务端权限校验。<br>本次访问已记录审计。</p>
+  {% endif %}
+  <a class="btn ghost" href="{{ url_for('admin') if u and u.role=='admin' else url_for('dashboard') }}">返回首页</a>
+</div>
+{% endblock %}

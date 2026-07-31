@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}首页{% endblock %} · 组织离职预测分析系统</title>
+<meta name="csrf" content="{{ CSRF_TOKEN }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<script src="{{ url_for('static', filename='chart.umd.js') }}"></script>
+</head>
+<body>
+{% if u %}
+<aside class="sidebar">
+  <div class="brand"><span class="brand-dot"></span>组织离职预测分析系统<small>ATTRITION PREDICTION &amp; ANALYTICS</small></div>
+  <nav>
+    {% if u.role not in ('admin','compliance') %}
+    <a href="{{ url_for('dashboard') }}" class="{{ 'on' if request.path=='/' }}">组织总览</a>
+    <a href="{{ url_for('insights') }}" class="{{ 'on' if '/insights' in request.path }}">风险洞察</a>
+    <a href="{{ url_for('qa_page') }}" class="{{ 'on' if '/qa' in request.path }}">分析问答</a>
+    {% endif %}
+    {% if u.role in ('hr_head','hrbp') %}
+    <a href="{{ url_for('workbench') }}" class="{{ 'on' if '/workbench' in request.path or '/case' in request.path }}">风险工作台</a>
+    {% endif %}
+    {% if u.role in ('hr_head','hrbp','manager') %}
+    <a href="{{ url_for('actions_page') }}" class="{{ 'on' if '/actions' in request.path }}">行动中心</a>
+    {% endif %}
+    {% if u.role == 'hr_head' %}
+    <a href="{{ url_for('report_page') }}" class="{{ 'on' if '/report' in request.path }}">报告中心</a>
+    {% endif %}
+    {% if u.role in ('hr_head','admin','analyst') %}
+    <a href="{{ url_for('upload') }}" class="{{ 'on' if '/upload' in request.path or '/batches' in request.path }}">数据与质量</a>
+    {% endif %}
+    <a href="{{ url_for('model_card') }}" class="{{ 'on' if '/model' in request.path }}">方案说明</a>
+    {% if u.role == 'admin' %}
+    <a href="{{ url_for('admin') }}" class="{{ 'on' if '/admin' in request.path }}">系统管理</a>
+    {% endif %}
+    {% if u.role == 'compliance' %}
+    <a href="{{ url_for('governance') }}" class="{{ 'on' if '/governance' in request.path }}">治理与审计</a>
+    {% endif %}
+  </nav>
+  <div class="sidebar-foot">
+    <div class="who">{{ u.display_name }}<br><small>{{ ROLE_LABELS[u.role] }}</small></div>
+    <a class="logout" href="{{ url_for('logout') }}">退出</a>
+  </div>
+</aside>
+{% endif %}
+<main class="{{ 'with-side' if u }}">
+  {% with messages = get_flashed_messages() %}
+    {% for msg in messages %}<div class="flash">{{ msg }}</div>{% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+  {% if u %}
+  <footer class="foot-note">风险结果为指定预测期内基于当前可用数据的估计，不代表事实，不得作为对员工的标签或单独决策依据。 · 模型 {{ MODEL_VERSION }} · 阈值 {{ THRESHOLDS.version }}</footer>
+  {% endif %}
+</main>
+{% if u and u.role in ('hr_head','hrbp','manager','analyst') %}
+<button class="copilot-fab" id="cpFab" onclick="cpToggle()">AI Copilot</button>
+<div class="copilot" id="cpPanel" aria-label="AI Copilot">
+  <div class="copilot-head">
+    <div><b>AI Copilot</b><small>支持最近5轮追问 · 答案可追溯 · 遵守你的数据权限</small></div>
+    <button class="copilot-close" onclick="cpToggle()">✕</button>
+  </div>
+  <div class="copilot-msgs" id="cpMsgs">
+    <div class="msg bot">你好，{{ u.display_name }}。我只根据系统里已发布的风险结果回答，每个答案都附口径与证据链接；小样本分组和个体身份问题我会拒答。试试下面的快捷问题，或直接输入。</div>
+  </div>
+  <div class="copilot-hints">
+    <button onclick="cpAsk('哪个部门风险最高')">哪个部门风险最高</button>
+    <button onclick="cpAsk('为什么风险高')">主要原因是什么</button>
+    <button onclick="cpAsk('高风险该怎么办')">高风险该怎么办</button>
+    <button onclick="cpAsk('不可评分有多少人')">不可评分情况</button>
+  </div>
+  <div class="copilot-input">
+    <input id="cpInput" placeholder="用业务语言提问…" onkeydown="if(event.key==='Enter')cpSend()">
+    <button onclick="cpSend()">发送</button>
+  </div>
+</div>
+<script>
+function cpToggle(){document.getElementById('cpPanel').classList.toggle('open')}
+function cpAsk(q){document.getElementById('cpInput').value=q;cpSend()}
+async function cpSend(){
+  const inp=document.getElementById('cpInput'),msgs=document.getElementById('cpMsgs');
+  const q=inp.value.trim(); if(!q)return; inp.value='';
+  msgs.insertAdjacentHTML('beforeend','<div class="msg user"></div>');
+  msgs.lastElementChild.textContent=q;
+  msgs.insertAdjacentHTML('beforeend','<div class="msg bot">正在计算…</div>');
+  const hold=msgs.lastElementChild; msgs.scrollTop=msgs.scrollHeight;
+  try{
+    const r=await fetch('/api/copilot',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':document.querySelector('meta[name=csrf]').content},
+      body:JSON.stringify({question:q})});
+    if(!r.ok)throw new Error(r.status);
+    const d=await r.json();
+    hold.textContent=d.answer;
+    const cal=document.createElement('span');cal.className='cal';
+    cal.textContent=d.caliber; hold.appendChild(cal);
+    (d.evidence||[]).forEach(function(e){const a=document.createElement('a');a.href=e[1];a.textContent='证据：'+e[0];hold.appendChild(a)});
+    if(d.history_size>1){
+      const ctx=document.createElement('span');ctx.className='cal';
+      ctx.textContent='已结合当前会话最近 '+d.history_size+' 轮上下文';hold.appendChild(ctx);
+    }
+    if(d.can_adopt){
+      (d.actions||[]).forEach(function(a){
+        const form=document.createElement('form');form.method='post';form.action={{ url_for('copilot_action_adopt')|tojson }};
+        form.className='inline';form.style.marginTop='6px';
+        const action=document.createElement('input');action.type='hidden';action.name='action_type';action.value=a.key;
+        const target=document.createElement('input');target.type='hidden';target.name='org_target';target.value=a.target;
+        const btn=document.createElement('button');btn.className='btn small';btn.type='submit';
+        btn.textContent='采纳「'+a.name+'」→ 创建'+a.target+'行动草稿';
+        const tok=document.createElement('input');tok.type='hidden';tok.name='_csrf';tok.value=document.querySelector('meta[name=csrf]').content;form.append(action,target,tok,btn);hold.appendChild(form);
+      });
+    }
+  }catch(err){hold.textContent='服务暂不可用（'+err.message+'），非 AI 功能不受影响，可稍后重试。'}
+  msgs.scrollTop=msgs.scrollHeight;
+}
+</script>
+{% endif %}
+</body>
+</html>

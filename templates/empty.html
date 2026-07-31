@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}开始使用{% endblock %}
+{% block content %}
+<div class="empty">
+  <h2>欢迎使用组织离职预测分析系统</h2>
+  <p class="sub">把员工数据变成「风险 → 原因 → 行动 → 效果」的完整留任闭环。当前还没有已发布的风险结果。</p>
+  <div class="steps">
+    <div class="step">① 上传或载入标准数据（CSV/XLSX）</div>
+    <div class="step">② 通过数据质量检查</div>
+    <div class="step">③ 生成未来{{ WINDOW }}天离职风险</div>
+    <div class="step">④ 洞察 → 复核 → 行动 → 报告</div>
+  </div>
+  {% if u.role in ('hr_head','admin') %}
+    {% if has_sample %}
+    <form method="post" action="{{ url_for('demo_load') }}" class="inline"><input type="hidden" name="_csrf" value="{{ CSRF_TOKEN }}">
+      <button class="btn">一键载入自带示例数据（320名虚构员工）</button>
+    </form>
+    {% endif %}
+    <a class="btn ghost" href="{{ url_for('upload') }}" style="margin-left:10px">自行上传数据</a>
+  {% else %}
+  <p class="note">请联系 HR 负责人载入数据后再查看。</p>
+  {% endif %}
+</div>
+{% endblock %}

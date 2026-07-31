@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}报告中心{% endblock %}
+{% block content %}
+<h1>报告中心</h1>
+<p class="sub">从最新已发布预测生成管理摘要报告：AI 摘要须经人工编辑确认后方可发布下载。</p>
+<div class="panel">
+  <form method="post"><input type="hidden" name="_csrf" value="{{ CSRF_TOKEN }}">
+    <button class="btn">从当前预测（run #{{ run.id }} · 截止 {{ run.data_cutoff_date or run.snapshot_date }}）生成报告草稿</button>
+  </form>
+  <p class="note">报告与生成时的数据批次、模型版本绑定；生成失败会保留配置并允许安全重试。</p>
+</div>
+<div class="panel">
+  <h3>报告列表</h3>
+  <table>
+    <tr><th>报告</th><th>范围</th><th>状态</th><th>创建人</th><th>创建时间</th><th>操作</th></tr>
+    {% for r in reports %}
+    <tr>
+      <td>{{ r.title }}</td><td>{{ r.scope }}</td>
+      <td><span class="badge status">{{ r.status }}</span>{% if not r.summary_confirmed %} <span class="badge warn">摘要未确认</span>{% endif %}</td>
+      <td>{{ r.created_by }}</td><td>{{ r.created_at }}</td>
+      <td><a href="{{ url_for('report_edit', report_id=r.id) }}">编辑/确认</a>
+        {% if r.summary_confirmed %} · <a href="{{ url_for('report_print', report_id=r.id) }}">下载 PDF</a>{% endif %}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6" style="color:var(--muted)">暂无报告。</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

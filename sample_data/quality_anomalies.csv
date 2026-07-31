@@ -1,0 +1,9 @@
+﻿scenario_id,source_template,row_number,field_name,invalid_value,expected_severity,expected_action,expected_result
+QA-001,current_scoring,12,employee_id,空,block,reject_row,阻断该行并显示行号与必填说明
+QA-002,current_scoring,18,employment_status,working,block,require_mapping,要求确认映射到active/on_leave/terminated
+QA-003,training_data,7,hire_date,2027-01-01,block,reject_row,hire_date不得晚于snapshot_date
+QA-004,training_data,9,termination_date,2025-11-30,block,reject_row,termination_date早于snapshot_date
+QA-005,current_scoring,,label_voluntary_exit_90d,true,block,reject_column,评分数据中的标签泄漏，隔离该列
+QA-006,history_snapshots,4,employee_id+snapshot_date,重复,block,resolve_duplicate,展示冲突记录，不自动覆盖
+QA-007,current_scoring,22,engagement_score,空,warning,allow_with_degradation,允许导入，显示覆盖率与解释降级
+QA-008,current_scoring,25,department,空,block,reject_row,不可进入组织分析；保留批次供修复

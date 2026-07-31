@@ -1,0 +1,5 @@
+﻿dataset_id,dataset_role,schema_version,purpose_code,data_cutoff_date,observation_end_date,data_owner,source_system,created_at
+DS-2025-1231-TRN,training,rr-data-v1,RETENTION_RISK_SUPPORT,2025-12-31,2026-06-30,People Analytics,HRIS_DEMO,2026-07-01T09:30:00+08:00
+DS-2026-0630-SCR,scoring,rr-data-v1,RETENTION_RISK_SUPPORT,2026-06-30,,People Analytics,HRIS_DEMO,2026-07-01T09:30:00+08:00
+DS-2026-0630-HIS,history,rr-data-v1,RETENTION_RISK_SUPPORT,2026-06-30,,People Analytics,HRIS_DEMO,2026-07-01T09:30:00+08:00
+DS-2026-0701-QAT,quality_test,rr-data-v1,RETENTION_RISK_SUPPORT,,,People Analytics,HRIS_DEMO,2026-07-01T09:30:00+08:00

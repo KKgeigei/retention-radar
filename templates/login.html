@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}登录{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-hero">
+    <div>
+      <div class="auth-brand"><span class="brand-dot"></span>组织离职预测分析系统</div>
+      <div class="auth-eyebrow">ATTRITION PREDICTION &amp; ANALYTICS</div>
+    </div>
+    <div>
+      <h2 class="auth-display">把员工数据，<br>变成留任决策。</h2>
+      <div class="auth-points">
+        <div><i>01</i>上传 → 质检 → 风险 → 洞察 → 复核 → 行动 → 报告，七步业务闭环</div>
+        <div><i>02</i>每个结论附证据与口径，AI 可追溯、可编辑、可拒绝</div>
+        <div><i>03</i>小样本抑制 · 角色与组织范围隔离 · 全程审计</div>
+      </div>
+    </div>
+    <div class="auth-foot">预测是估计，决策靠人。风险结果不用于自动化雇佣决定。</div>
+  </div>
+  <div class="auth-side">
+    <div class="auth-form">
+      <h1>登录</h1>
+      <p class="sub">选择下方演示账号自动填充，或手动输入。</p>
+      <form method="post"><input type="hidden" name="_csrf" value="{{ CSRF_TOKEN }}">
+        <label>用户名</label>
+        <input id="lgU" name="username" autofocus required>
+        <label style="margin-top:12px;display:block">口令</label>
+        <input id="lgP" name="password" type="password" required>
+        <button class="btn" style="width:100%;margin-top:20px">登 录</button>
+      </form>
+      <div class="acct-grid">
+        <button type="button" class="acct" onclick="fill('hrhead','Hr@2026')">
+          <b>HR负责人</b><span>全公司 · 完整业务权限</span></button>
+        <button type="button" class="acct" onclick="fill('hrbp_sales','Hrbp@2026')">
+          <b>HRBP</b><span>仅销售中心 · 含个体复核</span></button>
+        <button type="button" class="acct" onclick="fill('manager','Mgr@2026')">
+          <b>业务经理</b><span>仅产品研发 · 仅聚合</span></button>
+        <button type="button" class="acct" onclick="fill('analyst','Data@2026')">
+          <b>人才分析/数据团队</b><span>数据质量与方案验证 · 无复核行动</span></button>
+        <button type="button" class="acct" onclick="fill('compliance','Gov@2026')">
+          <b>员工代表/合规</b><span>只读治理审计 · 无业务明细</span></button>
+        <button type="button" class="acct" onclick="fill('admin','Admin@2026')">
+          <b>系统管理员</b><span>配置与审计 · 无业务明细</span></button>
+      </div>
+      <p class="note" style="margin-top:14px">演示口令均为公开演示值，不含任何真实凭据。</p>
+    </div>
+  </div>
+</div>
+<script>
+function fill(u,p){document.getElementById('lgU').value=u;document.getElementById('lgP').value=p;
+  document.getElementById('lgP').focus()}
+</script>
+{% endblock %}

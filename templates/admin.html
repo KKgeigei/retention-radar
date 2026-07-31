@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}系统管理{% endblock %}
+{% block content %}
+<h1>系统管理</h1>
+<div class="grid2-even">
+  <div class="panel">
+    <h3>用户与角色</h3>
+    <table><tr><th>用户名</th><th>姓名</th><th>角色与组织范围</th></tr>
+      {% for x in users %}
+      <tr><td>{{ x.username }}</td><td>{{ x.display_name }}</td>
+        <td>
+          <form method="post" action="{{ url_for('user_access_update', user_id=x.id) }}" class="inline" style="display:flex;gap:6px"><input type="hidden" name="_csrf" value="{{ CSRF_TOKEN }}">
+            <select name="role">
+              {% for value,label in ROLE_LABELS.items() %}<option value="{{ value }}" {{ 'selected' if x.role==value }}>{{ label }}</option>{% endfor %}
+            </select>
+            <input name="org_scope" value="{{ x.org_scope or 'ALL' }}" aria-label="组织范围" style="width:120px">
+            <button class="btn small">保存权限</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+    <p class="note">组织范围填 <code>ALL</code> 表示全公司，否则填写已存在的部门名。权限变更写入审计，目标用户下一请求即生效。权限按「角色 ∩ 页面 ∩ 数据粒度」最小交集在服务端校验；业务经理不接触个体明细，管理员默认不见业务明细。</p>
+  </div>
+  <div class="panel">
+    <h3>业务配置（变更留痕）</h3>
+    <form method="post"><input type="hidden" name="_csrf" value="{{ CSRF_TOKEN }}">
+      <div class="form-row">
+        <div><label>小样本抑制阈值（人）</label><input name="min_group_size" value="{{ min_group }}"></div>
+        <div><button class="btn small">保存</button></div>
+      </div>
+    </form>
+    <div class="kv">
+      <div><b>风险阈值</b>{{ THRESHOLDS.version }}（低 &lt;{{ THRESHOLDS.low }}，高 ≥{{ THRESHOLDS.high }}）</div>
+      <div><b>预测期</b>{{ WINDOW }} 天</div>
+      <div><b>模型版本</b>{{ MODEL_VERSION }}（详见方案说明页）</div>
+    </div>
+    {% if calibration_draft %}
+    <div class="ai-box" style="margin-top:14px">
+      <h3>待确认阈值草案 · {{ calibration_draft.version }}</h3>
+      <p>低阈值 {{ calibration_draft.current_low }} → <b>{{ calibration_draft.low }}</b>；
+         高阈值 {{ calibration_draft.current_high }} → <b>{{ calibration_draft.high }}</b></p>
+      <p class="note">{{ calibration_draft.reason }}</p>
+      <form method="post" action="{{ url_for('threshold_calibration_confirm') }}"><input type="hidden" name="_csrf" value="{{ CSRF_TOKEN }}">
+        <button class="btn">管理员确认并生效</button>
+      </form>
+      <p class="note">仅影响确认后新建的预测；旧 run 继续按其保存的阈值版本解释。</p>
+    </div>
+    {% endif %}
+    {% if threshold_history %}
+    <details style="margin-top:14px">
+      <summary><b>阈值版本记录（{{ threshold_history|length }}）</b></summary>
+      <table>
+        <tr><th>版本</th><th>低/高阈值</th><th>确认人</th><th>确认时间</th></tr>
+        {% for h in threshold_history|reverse %}
+        <tr><td>{{ h.version }}</td><td>{{ h.low }} / {{ h.high }}</td>
+          <td>{{ h.confirmed_by }}</td><td>{{ h.confirmed_at }}</td></tr>
+        {% endfor %}
+      </table>
+    </details>
+    {% endif %}
+  </div>
+</div>
+<div class="panel">
+  <h3>审计日志（最近200条）</h3>
+  <table>
+    <tr><th>时间</th><th>操作者</th><th>角色</th><th>动作</th><th>对象</th><th>结果</th><th>详情</th></tr>
+    {% for a in audits %}
+    <tr><td>{{ a.created_at }}</td><td>{{ a.actor }}</td><td>{{ a.role }}</td><td><code>{{ a.action }}</code></td>
+      <td>{{ a.object }}</td><td>{{ a.result }}</td><td style="max-width:260px">{{ a.detail }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

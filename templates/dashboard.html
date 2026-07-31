@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}组织总览{% endblock %}
+{% block content %}
+<h1>组织总览</h1>
+<div class="context-bar">
+  <span>组织范围：<b>{{ scope or '全公司' }}{% if scope %}（授权范围）{% endif %}</b></span>
+  <span>预测期：<b>未来 {{ m.window_days }} 天</b></span>
+  <span>数据截止日：<b>{{ m.cutoff }}</b></span>
+  <span>模型：<b>{{ run.model_version }}</b> / 阈值 <b>{{ run.threshold_version }}</b></span>
+  <span>发布时间：<b>{{ run.published_at }}</b>（批次 #{{ run.batch_id }}）</span>
+</div>
+
+<div class="cards">
+  <div class="card"><div class="k">在职评估人数</div><div class="v">{{ m.in_scope }}</div><div class="d">另有 {{ m.excluded_n }} 人非在职已排除</div></div>
+  <div class="card"><div class="k">可评分覆盖率</div><div class="v">{{ (m.coverage*100)|round(1) }}%</div><div class="d">不可评分 {{ m.unscorable_n }} 人（数据不足·不计入低风险）</div></div>
+  <div class="card hi"><div class="k">高风险人数</div><div class="v">{{ m.high_n }}</div><div class="d">占可评分 {{ (m.high_rate*100)|round(1) }}%</div></div>
+  {% if u.role in ('hr_head','hrbp') %}
+  <div class="card"><div class="k">待复核案例</div><div class="v">{{ pending }}</div><div class="d">进入行动前必须<a href="{{ url_for('workbench') }}">人工复核 →</a></div></div>
+  {% endif %}
+  <div class="card"><div class="k">进行中行动</div><div class="v">{{ act.open }}</div><div class="d">已完成 {{ act.done }} · 逾期 {{ act.overdue }}</div></div>
+</div>
+
+<div class="ai-box" style="margin-bottom:16px">
+  <h3>AI 管理简报 <span class="badge status">{{ '大模型润色' if summary_mode=='llm' else '规则模板·可追溯' }}</span></h3>
+  <div class="summary-text">{{ summary_text }}</div>
+  {% if ai_note %}<div class="ai-note">{{ ai_note }}</div>{% endif %}
+  {% if u.role == 'hr_head' %}
+  <div style="margin-top:12px"><a class="btn small" href="{{ url_for('report_page') }}">编辑确认后生成报告 →</a></div>
+  {% endif %}
+</div>
+
+<div class="grid2-even">
+  <div class="panel">
+    <h3>风险分布 <small style="color:var(--muted);font-weight:400">人数与比例并列 · 颜色+文字双重编码</small></h3>
+    <div class="chart-box" style="height:200px"><canvas id="bandChart"></canvas></div>
+    <p style="font-size:13px;margin:12px 0 0">
+      <span class="badge high">高风险 {{ m.high_n }} 人（{{ (m.high_rate*100)|round(1) }}%）</span>
+      <span class="badge mid">中风险 {{ m.mid_n }} 人（{{ (m.mid_n/m.scored*100)|round(1) if m.scored else 0 }}%）</span>
+      <span class="badge low">低风险 {{ m.low_n }} 人（{{ (m.low_n/m.scored*100)|round(1) if m.scored else 0 }}%）</span>
+      <span class="badge unscorable">不可评分 {{ m.unscorable_n }} 人（单列）</span>
+    </p>
+  </div>
+  <div class="panel">
+    <h3>{{ '团队' if scope else '部门' }}高风险占比对比 <a href="{{ url_for('insights') }}" style="float:right;font-size:12.5px;font-weight:400">进入洞察下钻 →</a></h3>
+    <div class="chart-box" style="height:200px"><canvas id="deptChart"></canvas></div>
+    {% if suppressed %}
+    <div class="suppressed" style="margin-top:12px">{{ suppressed|join('、') }}（人数不足 {{ min_group }} 人）已抑制，避免个体可识别。</div>
+    {% endif %}
+  </div>
+  {% if trend %}
+  <div class="panel">
+    <h3>风险趋势（高风险占比） <small style="color:var(--muted);font-weight:400">基于历史快照同口径重算</small></h3>
+    <div class="chart-box" style="height:200px"><canvas id="trendChart"></canvas></div>
+    <p class="note">{{ trend.note }}</p>
+  </div>
+  {% endif %}
+  <div class="panel">
+    <h3>组织主要驱动因素 <small style="color:var(--muted);font-weight:400">相关性 ≠ 因果</small> <a href="{{ url_for('insights') }}" style="float:right;font-size:12.5px;font-weight:400">查看完整解释 →</a></h3>
+    {% for d in drivers %}
+    <div style="padding:10px 0;{% if not loop.last %}border-bottom:1px solid var(--line-soft){% endif %}">
+      <div style="display:flex;justify-content:space-between;font-size:13.5px">
+        <b>{{ d.name }}</b>
+        <span style="color:var(--muted);font-size:12.5px">{{ d.count }} 名中高风险员工命中（占 {{ (d.coverage*100)|round(0)|int }}%）</span>
+      </div>
+      <div class="dbar"><i style="width:{{ (d.coverage*100)|round(0)|int }}%"></i></div>
+    </div>
+    {% endfor %}
+    <p class="note" style="margin-top:10px">按驱动因素在 {{ driver_n }} 名中高风险人群中的覆盖度排序；进入个体行动前须人工复核。</p>
+  </div>
+</div>
+
+<script>
+new Chart(document.getElementById("bandChart"),{type:"bar",
+  data:{labels:["高风险","中风险","低风险","不可评分"],
+    datasets:[{data:[{{ m.high_n }},{{ m.mid_n }},{{ m.low_n }},{{ m.unscorable_n }}],
+      backgroundColor:["#e14b4b","#efb49c","#e0e0dc","#f1f1ef"],
+      borderColor:["#e14b4b","#e79b7d","#c9c9c3","#d8d8d4"],borderWidth:1,borderRadius:3}]},
+  options:{indexAxis:"y",maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{x:{grid:{color:"#f1f1f1"}},y:{grid:{display:false}}}}});
+new Chart(document.getElementById("deptChart"),{type:"bar",
+  data:{labels:{{ depts|map(attribute='department')|list|tojson }},
+    datasets:[{data:{{ depts|map(attribute='high_rate')|list|map('float')|list|tojson }}.map(v=>Math.round(v*1000)/10),
+      backgroundColor:"#e14b4b",borderRadius:3,maxBarThickness:46}]},
+  options:{maintainAspectRatio:false,plugins:{legend:{display:false},
+    tooltip:{callbacks:{label:c=>c.parsed.y+"% 高风险占比"}}},
+    scales:{y:{title:{display:true,text:"高风险占比 %"},grid:{color:"#f1f1f1"}},x:{grid:{display:false}}}}});
+{% if trend %}
+new Chart(document.getElementById("trendChart"),{type:"line",
+  data:{labels:{{ trend.points|map(attribute='snapshot')|list|tojson }},
+    datasets:[{label:"高风险占比 %",data:{{ trend.points|map(attribute='high_rate')|list|tojson }},
+      borderColor:"#e14b4b",backgroundColor:"#e14b4b",pointRadius:5,pointStyle:"circle",tension:0}]},
+  options:{maintainAspectRatio:false,plugins:{legend:{position:"bottom"}},
+    scales:{y:{beginAtZero:true,title:{display:true,text:"高风险占比 %"},grid:{color:"#f1f1f1"}},x:{grid:{display:false}}}}});
+{% endif %}
+</script>
+{% endblock %}

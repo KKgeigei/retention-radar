@@ -1,0 +1,156 @@
+/* 组织离职预测分析系统 · 设计语言：黑白编辑级底盘 + 少量粉彩色块（DESIGN-figma.md）
+   原则：黑墨/白纸/1px发丝线承载全部层级；药丸按钮；无阴影无渐变；
+   仅风险人群使用提示色（红/珊瑚），低风险与不可评分回归中性灰；风险永远伴随文字标签。 */
+:root{
+  --bg:#ffffff; --card:#ffffff; --ink:#111111; --muted:#5c5c5c;
+  --line:#e6e6e6; --line-soft:#f1f1f1; --soft:#f7f7f5;
+  --brand:#111111; --brand-2:#2e2e2e; --accent:#111111; --magenta:#ff3d8b;
+  --cream:#f4ecd6; --lilac:#c5b0f4; --lime:#dceeb1; --navy:#1f1d3d;
+  --high:#e14b4b; --high-bg:#fbeeee; --high-ink:#b03230;
+  --mid:#efb49c;  --mid-bg:#faf1ec;  --mid-ink:#96604a;
+  --low:#e0e0dc;  --low-bg:#f2f7f3;  --low-ink:#33694a;
+  --uns:#f1f1ef;  --uns-bg:#f7f7f5;  --uns-ink:#6f6f6f;
+  --radius:16px;
+  font-size:15px;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Inter","PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;background:var(--bg);color:var(--ink);display:flex;min-height:100vh;letter-spacing:-.1px}
+.sidebar{width:228px;background:#0d0d0d;color:#bdbdbd;display:flex;flex-direction:column;position:fixed;top:0;bottom:0}
+.brand{font-size:16px;font-weight:650;padding:24px 20px 18px;color:#fff;letter-spacing:-.2px;border-bottom:1px solid #232323}
+.brand small{display:block;font-size:9.5px;font-weight:400;color:#8a8a8a;letter-spacing:.16em;margin-top:5px;font-family:"SF Mono",Menlo,monospace}
+.brand-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--magenta);margin-right:9px}
+nav{flex:1;padding:14px 12px;display:flex;flex-direction:column;gap:2px}
+nav a{color:#bdbdbd;text-decoration:none;padding:10px 14px;font-size:13.5px;border-radius:50px}
+nav a:hover{background:#1d1d1d;color:#fff}
+nav a.on{background:#ffffff;color:#0d0d0d;font-weight:650}
+.sidebar-foot{padding:16px 20px;border-top:1px solid #232323;display:flex;justify-content:space-between;align-items:center}
+.who{font-size:12.5px;color:#f1f1f1}.who small{color:#8a8a8a}
+.logout{color:#8a8a8a;font-size:12px;text-decoration:none}.logout:hover{color:#fff}
+main{flex:1;padding:30px 36px 44px;max-width:1280px}
+main.with-side{margin-left:228px}
+h1{font-size:23px;font-weight:650;margin:0 0 4px;letter-spacing:-.4px}
+h2{font-size:17px;font-weight:650;margin:22px 0 10px;letter-spacing:-.2px}
+.sub{color:var(--muted);font-size:13px;margin-bottom:18px}
+.context-bar{display:flex;gap:18px;flex-wrap:wrap;background:var(--soft);border:0;border-radius:12px;padding:11px 18px;font-size:12.5px;color:var(--muted);margin-bottom:20px}
+.context-bar b{color:var(--ink);font-weight:600}
+.cards{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;flex:1 1 200px;min-width:158px}
+.card .k{font-size:12px;color:var(--muted)}
+.card .v{font-size:27px;font-weight:650;margin-top:5px;letter-spacing:-.6px}
+.card .d{font-size:11.5px;color:var(--muted);margin-top:5px}
+.card.hi .v{color:var(--high)} .card.md .v{color:var(--mid-ink)} .card.lo .v{color:var(--ink)} .card.un .v{color:var(--uns-ink)}
+.grid2{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;align-items:start}
+.grid2-even{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px;margin-bottom:16px}
+.panel h3{margin:0 0 12px;font-size:15px;font-weight:650;letter-spacing:-.2px}
+.panel .note{font-size:12px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{color:var(--muted);font-weight:550;text-align:left;padding:8px 10px;border-bottom:1px solid var(--ink);white-space:nowrap}
+td{padding:9.5px 10px;border-bottom:1px solid var(--line-soft)}
+tr:hover td{background:var(--soft)}
+a{color:var(--ink);text-decoration-color:#bdbdbd;text-underline-offset:3px} a:hover{text-decoration-color:var(--ink)}
+a.plain{text-decoration:none}
+.badge{display:inline-block;padding:3px 11px;border-radius:50px;font-size:12px;font-weight:600}
+.badge.high{background:var(--high-bg);color:var(--high-ink)}
+.badge.mid{background:var(--mid-bg);color:var(--mid-ink)}
+.badge.low{background:var(--low-bg);color:var(--low-ink)}
+.badge.unscorable,.badge.excluded{background:var(--uns-bg);color:var(--uns-ink)}
+.badge.status{background:#111;color:#fff}
+.badge.warn{background:var(--mid-bg);color:var(--mid-ink)}
+.badge.block{background:var(--high-bg);color:var(--high-ink)}
+.btn{display:inline-block;background:#111;color:#fff;border:0;border-radius:50px;padding:10px 22px;font-size:13.5px;font-weight:550;cursor:pointer;text-decoration:none}
+.btn:hover{background:var(--brand-2)}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--ink)}
+.btn.small{padding:6px 15px;font-size:12.5px}
+.btn.danger{background:var(--high)}
+.flash{background:var(--cream);color:var(--ink);border:0;border-radius:12px;padding:12px 18px;margin-bottom:14px;font-size:13.5px}
+.ai-box{background:var(--cream);border:0;border-radius:24px;padding:24px 26px}
+.ai-box h3{margin:0 0 10px;display:flex;align-items:center;gap:10px;font-size:15px;font-weight:650}
+.ai-note{font-size:11.5px;color:#7a725c;margin-top:12px;border-top:1px solid #e5dcc2;padding-top:9px}
+.summary-text{white-space:pre-wrap;font-size:13.6px;line-height:1.8}
+form.inline{display:inline}
+input,select,textarea{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--ink);outline-offset:-1px}
+textarea{width:100%;min-height:140px}
+label{font-size:12.5px;color:var(--muted)}
+.form-row{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:10px 0}
+.form-row>div{display:flex;flex-direction:column;gap:4px}
+.driver{display:flex;gap:14px;padding:13px 0;border-bottom:1px solid var(--line-soft)}
+.driver:last-child{border-bottom:0}
+.driver .rank{width:28px;height:28px;border-radius:50%;background:#111;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:650;font-size:13px;flex-shrink:0}
+.driver .t{font-weight:650;font-size:14px;letter-spacing:-.15px}
+.driver .e{font-size:12px;color:var(--muted);margin-top:3px}
+.suppressed{background:var(--soft);border:0;border-radius:12px;color:var(--uns-ink);padding:10px 16px;font-size:12.5px;margin-top:10px}
+.login-wrap{margin:auto;width:400px}
+.login-card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:36px}
+.login-card h1{text-align:center}
+.login-card .btn{width:100%;margin-top:14px}
+.demo-accounts{font-size:12px;color:var(--muted);margin-top:16px;background:var(--soft);border-radius:12px;padding:12px 14px}
+.empty{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:60px 40px;text-align:center}
+.empty h2{margin-top:0}
+.steps{display:flex;gap:12px;justify-content:center;margin:22px 0;flex-wrap:wrap}
+.step{background:var(--soft);border-radius:50px;padding:11px 20px;font-size:12.5px}
+.progress-band{height:9px;border-radius:6px;display:flex;overflow:hidden;margin-top:6px;background:var(--line-soft)}
+.progress-band i{display:block;height:100%}
+.foot-note{margin-top:36px;font-size:11px;color:#9a9a9a;border-top:1px solid var(--line);padding-top:12px}
+.chart-box{position:relative;height:240px}
+.kv{font-size:13px;line-height:1.95}
+.kv b{display:inline-block;min-width:130px;color:var(--muted);font-weight:500}
+.evidence{font-size:11.5px;color:#6f6a58;background:var(--soft);border-radius:8px;padding:7px 11px;margin-top:6px}
+.pill-nav{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.pill-nav a{background:#fff;border:1px solid var(--line);color:var(--muted);border-radius:50px;padding:6px 16px;font-size:13px;text-decoration:none}
+.pill-nav a:hover{border-color:var(--ink);color:var(--ink)}
+.pill-nav a.on{background:#111;color:#fff;border-color:#111;font-weight:600}
+.crumb{font-size:12.5px;color:var(--muted);margin-bottom:10px}
+.crumb a{text-decoration:none}
+@media print{
+  .sidebar,.btn,.flash,.foot-note,.no-print{display:none!important}
+  main.with-side{margin-left:0}
+  body{background:#fff}
+  .panel,.card{border:1px solid #ccc}
+}
+
+/* ---- AI Copilot 侧边抽屉 ---- */
+.copilot-fab{position:fixed;right:26px;bottom:26px;z-index:60;background:#111;color:#fff;border:0;border-radius:50px;padding:12px 22px;font-size:13.5px;font-weight:600;cursor:pointer;letter-spacing:-.1px}
+.copilot-fab:hover{background:#2e2e2e}
+.copilot{position:fixed;top:0;right:0;bottom:0;width:390px;max-width:92vw;background:#fff;border-left:1px solid var(--line);z-index:70;display:flex;flex-direction:column;transform:translateX(102%);transition:transform .25s ease}
+.copilot.open{transform:none}
+.copilot-head{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)}
+.copilot-head b{font-size:14.5px;letter-spacing:-.2px}
+.copilot-head small{display:block;color:var(--muted);font-weight:400;font-size:11px;margin-top:2px}
+.copilot-close{background:var(--soft);border:0;border-radius:50%;width:30px;height:30px;cursor:pointer;font-size:14px;color:var(--ink)}
+.copilot-msgs{flex:1;overflow-y:auto;padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:88%;padding:10px 14px;border-radius:16px;font-size:13px;line-height:1.7;white-space:pre-wrap}
+.msg.user{align-self:flex-end;background:#111;color:#fff;border-bottom-right-radius:4px}
+.msg.bot{align-self:flex-start;background:var(--cream);color:var(--ink);border-bottom-left-radius:4px}
+.msg.bot .cal{display:block;margin-top:8px;padding-top:7px;border-top:1px solid #e5dcc2;font-size:10.5px;color:#7a725c}
+.msg.bot a{font-size:11.5px;margin-right:8px}
+.copilot-hints{padding:0 20px 8px;display:flex;gap:6px;flex-wrap:wrap}
+.copilot-hints button{background:var(--soft);border:1px solid var(--line);border-radius:50px;padding:5px 12px;font-size:11.5px;color:var(--muted);cursor:pointer}
+.copilot-hints button:hover{border-color:var(--ink);color:var(--ink)}
+.copilot-input{display:flex;gap:8px;padding:14px 20px;border-top:1px solid var(--line)}
+.copilot-input input{flex:1;border-radius:50px;padding:10px 16px}
+.copilot-input button{background:#111;color:#fff;border:0;border-radius:50px;padding:10px 18px;font-size:13px;cursor:pointer}
+/* ---- 登录页：奶油色叙事面板 + 极简表单分屏 ---- */
+.auth-wrap{display:flex;width:100%;min-height:100vh}
+.auth-hero{flex:1.15;background:var(--cream);padding:56px 64px;display:flex;flex-direction:column;justify-content:space-between}
+.auth-brand{font-size:17px;font-weight:650;letter-spacing:-.2px}
+.auth-eyebrow{font-family:"SF Mono",Menlo,monospace;font-size:10.5px;letter-spacing:.18em;color:#8d8265;margin-top:8px}
+.auth-display{font-size:52px;font-weight:600;line-height:1.08;letter-spacing:-2px;margin:0 0 36px}
+.auth-points{display:flex;flex-direction:column;gap:14px;max-width:460px}
+.auth-points div{display:flex;gap:14px;font-size:13.5px;line-height:1.65;color:#4a4535}
+.auth-points i{font-style:normal;font-family:"SF Mono",Menlo,monospace;font-size:11px;color:#8d8265;padding-top:3px}
+.auth-foot{font-size:11.5px;color:#8d8265;border-top:1px solid #e5dcc2;padding-top:14px}
+.auth-side{flex:1;display:flex;align-items:center;justify-content:center;background:#fff;padding:40px}
+.auth-form{width:360px}
+.auth-form h1{font-size:26px;letter-spacing:-.6px}
+.auth-form input{width:100%}
+.acct-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
+.acct{text-align:left;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;font:inherit}
+.acct:hover{border-color:var(--ink);background:#fff}
+.acct b{display:block;font-size:13px;letter-spacing:-.1px}
+.acct span{display:block;font-size:11px;color:var(--muted);margin-top:3px}
+@media(max-width:900px){.auth-wrap{flex-direction:column}.auth-hero{padding:36px 28px}.auth-display{font-size:34px}}
+/* 驱动因素覆盖度条 */
+.dbar{height:6px;background:var(--line-soft);border-radius:4px;margin-top:7px;overflow:hidden}
+.dbar i{display:block;height:100%;background:#111;border-radius:4px}

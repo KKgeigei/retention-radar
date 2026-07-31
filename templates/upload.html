@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}数据与质量{% endblock %}
+{% block content %}
+<h1>数据接入与批次管理</h1>
+<p class="sub">支持 UTF-8 CSV 与 XLSX（≤50MB）。四类数据集分别上传，系统不猜测用途；表头需为标准字段名或可映射字段。</p>
+
+<div class="grid2-even">
+  <div class="panel">
+    <h3>上传数据文件</h3>
+    <form method="post" enctype="multipart/form-data"><input type="hidden" name="_csrf" value="{{ CSRF_TOKEN }}">
+      <div class="form-row">
+        <div><label>数据角色（数据集级，不逐行混装）</label>
+          <select name="dataset_role">
+            <option value="scoring">current_scoring · 当前评分（禁止含标签字段）</option>
+            <option value="training">training_data · 训练/回溯验证（含90天标签）</option>
+            <option value="history">history_snapshots · 历史快照（趋势对比）</option>
+          </select></div>
+        <div><label>文件</label><input type="file" name="file" accept=".csv,.xlsx" required></div>
+        <div><button class="btn">上传并运行质量检查</button></div>
+      </div>
+    </form>
+    <p class="note">上传后自动执行完整性 / 唯一性 / 枚举 / 时间逻辑 / 标签泄漏检查；阻断级问题未解决不得进入正式预测。</p>
+  </div>
+  <div class="panel">
+    <h3>标准模板与示例数据</h3>
+    <p class="note">交付包 <code>sample_data/</code> 目录内含四类 CSV 模板 + 单一 XLSX（五工作表）+ 元数据，含 320 名虚构员工与 8 个预埋异常场景（quality_anomalies 清单），可直接上传体验完整闭环。</p>
+    <p>
+      <a class="btn ghost small" href="{{ url_for('template_download', dataset_role='scoring') }}">下载评分模板</a>
+      <a class="btn ghost small" href="{{ url_for('template_download', dataset_role='training') }}">下载训练模板</a>
+      <a class="btn ghost small" href="{{ url_for('template_download', dataset_role='history') }}">下载历史模板</a>
+    </p>
+    <form method="post" action="{{ url_for('demo_load') }}"><input type="hidden" name="_csrf" value="{{ CSRF_TOKEN }}"><button class="btn ghost">一键载入全部示例数据</button></form>
+  </div>
+</div>
+
+<div class="panel">
+  <h3>数据批次</h3>
+  <table>
+    <tr><th>批次</th><th>角色</th><th>文件</th><th>快照日</th><th>行数</th><th>有效行</th><th>状态</th><th>操作</th></tr>
+    {% for b in batches %}
+    <tr>
+      <td>#{{ b.id }}</td><td>{{ b.dataset_role }}</td><td>{{ b.filename }}</td>
+      <td>{{ b.snapshot_date }}</td><td>{{ b.n_rows }}</td><td>{{ b.n_valid }}</td>
+      <td><span class="badge {{ 'block' if b.status=='需修复' else 'status' }}">{{ b.status }}</span></td>
+      <td>
+        <a href="{{ url_for('batch_detail', batch_id=b.id) }}">质量详情</a>
+        {% if b.status == '可分析' and b.dataset_role == 'scoring' %}
+        <form class="inline" method="post" action="{{ url_for('run_create') }}"><input type="hidden" name="_csrf" value="{{ CSRF_TOKEN }}">
+          <input type="hidden" name="batch_id" value="{{ b.id }}">
+          <button class="btn small">生成风险预测</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="8" style="color:var(--muted)">暂无批次。上传文件或载入示例数据开始。</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

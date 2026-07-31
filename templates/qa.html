@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}分析问答{% endblock %}
+{% block content %}
+<h1>分析问答</h1>
+<p class="sub">用业务语言询问已发布的风险结果。答案全部来自系统真实计算并附证据链接；继承你的权限与小样本保护规则，不回答个体身份问题。</p>
+
+<div class="panel" style="max-width:760px">
+  <form method="post" action="{{ url_for('qa_page') }}"><input type="hidden" name="_csrf" value="{{ CSRF_TOKEN }}">
+    <div class="form-row">
+      <div style="flex:1"><label>你的问题</label>
+        <input name="question" value="{{ question or '' }}" style="width:100%" placeholder="例如：哪个部门风险最高？销售中心为什么风险高？" autofocus></div>
+      <div><button class="btn">提问</button></div>
+    </div>
+  </form>
+  <p class="note">示例：哪个部门风险最高 · 产品研发为什么风险高 · 不可评分有多少人 · 高风险该怎么办 · 法务部情况如何</p>
+</div>
+
+{% if result %}
+<div class="ai-box" style="max-width:760px">
+  <h3>回答 <span class="badge status">{{ '已回答·可追溯' if result.answered else '无法回答' }}</span></h3>
+  <div class="summary-text">{{ result.answer }}</div>
+  <div class="ai-note">{{ result.caliber }}<br>
+    证据：{% for label, url in result.evidence %}<a href="{{ url }}">{{ label }}</a>{{ '　' }}{% endfor %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

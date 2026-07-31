@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}风险工作台{% endblock %}
+{% block content %}
+<h1>风险工作台</h1>
+<p class="sub">对系统提示的中高风险对象进行人工复核。风险提示是预测而非事实；确认前不得作为管理依据。</p>
+<div class="pill-nav">
+  <a href="{{ url_for('workbench') }}" class="{{ 'on' if not status }}">全部（{{ counts.values()|sum }}）</a>
+  {% for st in ['待复核','已确认','已驳回','已转行动'] %}
+  <a href="{{ url_for('workbench', status=st) }}" class="{{ 'on' if status==st }}">{{ st }}（{{ counts.get(st,0) }}）</a>
+  {% endfor %}
+</div>
+<div class="panel">
+  <table>
+    <tr><th>案例</th><th>员工（匿名ID）</th><th>部门</th><th>风险区</th><th>风险指数</th><th>负责人</th><th>复核状态</th><th>更新时间</th><th></th></tr>
+    {% for c in cases %}
+    <tr>
+      <td>#{{ c.id }}</td>
+      <td><code>{{ c.employee_id }}</code></td>
+      <td>{{ c.department }}</td>
+      <td><span class="badge {{ c.band }}">{{ BAND_LABELS[c.band] }}</span></td>
+      <td>{{ c.score }}</td>
+      <td>{{ c.owner or '待分派' }}</td>
+      <td><span class="badge status">{{ c.status }}</span></td>
+      <td>{{ c.updated_at[:16] }}</td>
+      <td><a href="{{ url_for('case_detail', case_id=c.id) }}">复核 →</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="9" style="color:var(--muted)">当前筛选下没有案例。</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

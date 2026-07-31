@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}方案说明{% endblock %}
+{% block content %}
+<h1>风险方案说明 <span class="badge warn">演示用描述性方案 · 已明确标识</span></h1>
+<p class="sub">本页公开当前风险结果的完整方案：方法类型、输入特征、数据范围、验证方式与已知限制。</p>
+
+<div class="grid2-even">
+  <div class="panel">
+    <h3>方法与版本</h3>
+    <div class="kv">
+      <div><b>方法类型</b>{{ card.method_type }}</div>
+      <div><b>模型版本</b>{{ card.version }}</div>
+      <div><b>阈值版本</b>{{ THRESHOLDS.version }}：低 &lt;{{ THRESHOLDS.low }} ≤ 中 &lt; {{ THRESHOLDS.high }} ≤ 高（可配置，须版本化）</div>
+      <div><b>预测期</b>评分日起未来 {{ WINDOW }} 天（第90天计入，第91天不计入）</div>
+      <div><b>训练/校验数据</b>{{ card.training_scope }}</div>
+      <div><b>验证方式</b>{{ card.validation }}</div>
+      <div><b>不可评分口径</b>关键特征缺失比例 &gt; 50% 时不给出风险等级，单独呈现</div>
+    </div>
+  </div>
+  <div class="panel">
+    <h3>回溯验证结果（训练快照 · 分风险区实际90天自愿离职率）</h3>
+    {% if backtest %}
+    <table><tr><th>风险区</th><th>人数</th><th>实际90天自愿离职率</th></tr>
+      {% for b in backtest %}<tr><td><span class="badge {{ b.band }}">{{ b.label }}</span></td><td>{{ b.n }}</td><td><b>{{ (b.actual_rate*100)|round(1) }}%</b></td></tr>{% endfor %}
+    </table>
+    <p class="note">风险区实际离职率单调递增 → 分层有效。该验证在系统内实时计算，可随训练数据更新复现。</p>
+    {% else %}
+    <p class="note">尚未载入训练数据批次，暂无法回溯验证。上传 training_data 后此处自动计算。</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="panel">
+  <h3>人机比对与模型反馈闭环（客观模型 + 主观判断，缺一不可）</h3>
+  {% if hm.total %}
+  <div class="cards" style="margin-bottom:10px">
+    <div class="card"><div class="k">已收集独立人工判断</div><div class="v">{{ hm.total }}</div><div class="d">复核时先于结论填写</div></div>
+    <div class="card lo"><div class="k">人机一致</div><div class="v">{{ hm.agree }}</div><div class="d">一致率 {{ hm.rate or '—' }}%</div></div>
+    <div class="card hi"><div class="k">人机分歧</div><div class="v">{{ hm.disagree }}</div><div class="d">分歧样本进入迭代清单</div></div>
+    <div class="card un"><div class="k">人工不确定</div><div class="v">{{ hm.uncertain }}</div><div class="d">提示补充数据或面谈核实</div></div>
+  </div>
+  {% else %}
+  <p class="note">尚无带独立判断的复核记录。复核人在案例页先填写自己的风险判断、再看结论提交，系统即在此累计人机一致率。</p>
+  {% endif %}
+  <p class="note">反馈闭环：分歧与不确定样本用于下一版本的阈值校准与规则权重复核（配合每期回溯验证），使经理反馈持续反哺数据质量与模型迭代——预测是上半场，诊断与干预是下半场。</p>
+  {% if u.role in ('hr_head','admin') %}
+  <form method="post" action="{{ url_for('threshold_calibration_draft') }}"><input type="hidden" name="_csrf" value="{{ CSRF_TOKEN }}">
+    <button class="btn">生成阈值校准建议草案</button>
+    <span class="note">只生成建议，不自动改变当前结果或后续预测。</span>
+  </form>
+  {% endif %}
+  {% if calibration_draft %}
+  <div class="ai-box" style="margin-top:14px">
+    <h3>待确认草案 · {{ calibration_draft.version }}</h3>
+    <div class="kv">
+      <div><b>建议低阈值</b>{{ calibration_draft.low }}（当前 {{ calibration_draft.current_low }}）</div>
+      <div><b>建议高阈值</b>{{ calibration_draft.high }}（当前 {{ calibration_draft.current_high }}）</div>
+      <div><b>反馈样本</b>{{ calibration_draft.review_count }} 条，其中有效判断 {{ calibration_draft.decisive_count }}、分歧 {{ calibration_draft.disagreement_count }}</div>
+      <div><b>来源</b>run #{{ calibration_draft.source_run_id }} · {{ calibration_draft.generated_by }} · {{ calibration_draft.generated_at }}</div>
+    </div>
+    <p>{{ calibration_draft.reason }}</p>
+    <p class="note">草案尚未生效。请由管理员到“系统管理”确认；旧预测始终保留当时阈值版本。</p>
+  </div>
+  {% endif %}
+</div>
+
+<div class="panel">
+  <h3>监督模型双轨对照 <span class="badge status">lr-v1.0</span> <span class="badge warn">仅对照展示 · 不参与正式分层</span></h3>
+  {% if lr %}
+  <div class="cards" style="margin-bottom:10px">
+    <div class="card"><div class="k">4折交叉验证 OOF AUC</div><div class="v">{{ lr.auc_oof }}</div><div class="d">规则模型同数据参照 AUC：{{ lr.rules_auc_reference or '—' }}</div></div>
+    <div class="card"><div class="k">训练样本</div><div class="v">{{ lr.n_train }}</div><div class="d">正样本率 {{ (lr.positive_rate*100)|round(1) }}%</div></div>
+    <div class="card"><div class="k">训练时间</div><div class="v" style="font-size:15px">{{ lr.trained_at }}</div><div class="d">批次 #{{ lr.training_batch }} · 全程系统内可复现</div></div>
+  </div>
+  <table>
+    <tr><th>主要因子（标准化系数 Top5）</th><th>系数</th><th>方向</th></tr>
+    {% for t in lr_top %}
+    <tr><td>{{ t.label }}</td><td>{{ t.weight }}</td>
+      <td><span class="badge {{ 'high' if t.direction=='风险↑' else 'low' }}">{{ t.direction }}</span></td></tr>
+    {% endfor %}
+  </table>
+  <p class="note">{{ lr.limitations }} 双轨结论：监督模型与规则模型的因子方向一致时，说明规则设计与数据规律互相印证；不一致的因子进入下一轮规则复核清单。</p>
+  {% else %}
+  <p class="note">尚未训练监督对照模型。载入训练数据后，由 HR 负责人/人才分析/管理员点击下方按钮训练（纯 Python 实现，无外部依赖，全程可复现）。</p>
+  {% endif %}
+  {% if u.role in ('hr_head','admin','analyst') %}
+  <form method="post" action="{{ url_for('train_lr') }}" class="inline"><input type="hidden" name="_csrf" value="{{ CSRF_TOKEN }}">
+    <button class="btn small">{{ '重新训练对照模型' if lr else '训练监督对照模型' }}</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="panel">
+  <h3>评分规则与研究依据（权重全部公开）</h3>
+  <table>
+    <tr><th>编号</th><th>因素</th><th>依赖字段</th><th>最大权重</th><th>研究依据</th></tr>
+    {% for rid, name, deps, fn, weight, desc, evidence in rules %}
+    <tr><td>{{ rid }}</td><td><b>{{ name }}</b><br><small style="color:var(--muted)">{{ desc }}</small></td>
+      <td><code>{{ deps|join(', ') }}</code></td><td>+{{ weight }}</td>
+      <td style="font-size:12px">{{ evidence }}</td></tr>
+    {% endfor %}
+  </table>
+  <p class="note">基础分 0.08，各因素按触发强度加权累加，截断至 [0.01, 0.95]。受保护属性（性别、年龄等）不进入任何评分规则。</p>
+</div>
+
+<div class="panel">
+  <h3>已知限制</h3>
+  <ul>{% for l in card.limitations %}<li>{{ l }}</li>{% endfor %}</ul>
+</div>
+{% endblock %}

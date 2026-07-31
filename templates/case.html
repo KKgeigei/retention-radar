@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}案例 {{ c.employee_id }}{% endblock %}
+{% block content %}
+<div class="crumb"><a href="{{ url_for('workbench') }}">风险工作台</a> / 案例 #{{ c.id }}</div>
+<h1>风险案例 · <code>{{ c.employee_id }}</code>
+  <span class="badge {{ c.band }}">{{ BAND_LABELS[c.band] }}</span>
+  <span class="badge status">{{ c.status }}</span></h1>
+<div class="context-bar">
+  <span>风险指数：<b>{{ c.score }}</b>（预测期未来 {{ run.window_days }} 天）</span>
+  <span>数据截止日：<b>{{ run.data_cutoff_date or run.snapshot_date }}</b></span>
+  <span>模型：<b>{{ run.model_version }}</b></span>
+  <span>评分时间：<b>{{ run.published_at }}</b></span>
+  <span>案例负责人：<b>{{ c.owner or '待分派' }}</b></span>
+</div>
+<div class="flash">该结果是指定预测期内基于当前可用数据的风险估计，<b>不代表该员工将离职</b>。请结合业务背景实质性复核；确认后方可创建个体行动。</div>
+
+<div class="grid2-even">
+  <div>
+    <div class="panel">
+      <h3>主要驱动因素（个体级 · 相关性非因果）</h3>
+      {% for f in contributions[:5] %}
+      <div class="driver">
+        <div class="rank">{{ loop.index }}</div>
+        <div><div class="t">{{ f.name }} <small style="color:var(--muted)">贡献 +{{ f.contribution }}</small></div>
+        <div class="e">{{ f.desc }}</div></div>
+      </div>
+      {% else %}
+      <p class="note">无明显触发因素或数据不足。</p>
+      {% endfor %}
+      {% if p and p.missing_ratio is not none %}
+      <p class="note">关键特征完整度：{{ ((1-p.missing_ratio)*100)|round(0)|int }}%{% if p.missing_ratio>0.2 %}（部分特征缺失，解释能力降级）{% endif %}</p>
+      {% endif %}
+    </div>
+    <div class="panel">
+      <h3>关键特征快照（脱敏）</h3>
+      <div class="kv">
+        <div><b>部门 / 团队</b>{{ features.get('department','—') }} / {{ features.get('team','—') }}</div>
+        <div><b>岗位族 / 职级</b>{{ features.get('job_family','—') }} / {{ features.get('job_level','—') }}</div>
+        <div><b>入职日期</b>{{ features.get('hire_date','—') }}</div>
+        <div><b>近3月加班(h)</b>{{ features.get('overtime_hours_3m') or '缺失' }}</div>
+        <div><b>薪酬带宽位置</b>{{ features.get('compa_ratio') or '缺失' }}</div>
+        <div><b>距上次晋升(月)</b>{{ features.get('months_since_promotion') or '缺失' }}</div>
+        <div><b>敬业度 / 变化</b>{{ features.get('engagement_score') or '缺失' }} / {{ features.get('engagement_change') or '—' }}</div>
+        <div><b>12月经理更换</b>{{ features.get('manager_change_count_12m') or '0' }} 次</div>
+        <div><b>团队12月离职率</b>{{ features.get('team_turnover_rate_12m') or '缺失' }}</div>
+      </div>
+      {% if hist %}
+      <h3 style="margin-top:16px">历史变化</h3>
+      <table><tr><th>快照</th><th>敬业度</th><th>风险指数（重算）</th></tr>
+        {% for h in hist %}<tr><td>{{ h.snapshot }}</td><td>{{ h.engagement }}</td><td>{{ h.risk }}</td></tr>{% endfor %}
+      </table>
+      {% endif %}
+    </div>
+  </div>
+  <div>
+    <div class="panel">
+      <h3>人工复核</h3>
+      <form method="post" action="{{ url_for('case_assign', case_id=c.id) }}" class="inline" style="display:flex;gap:8px;align-items:end;margin-bottom:14px"><input type="hidden" name="_csrf" value="{{ CSRF_TOKEN }}">
+        <div><label>案例负责人</label><input name="owner" value="{{ c.owner }}" placeholder="如：HRBP-陈晓" required></div>
+        <button class="btn small">分派负责人</button>
+      </form>
+      <details class="ai-box" style="margin-bottom:14px">
+        <summary><b>参考 AI 草稿</b>（默认折叠，避免影响你的独立判断）</summary>
+        <p class="note">AI 草稿仅供参考，提交前请按事实核实。它不会预填或修改“独立风险判断”。</p>
+        <div class="summary-text">{{ review_reason_draft }}</div>
+        <button type="button" class="btn ghost small" onclick="useReviewDraft()">一键填入理由，可继续编辑</button>
+      </details>
+      <form method="post"><input type="hidden" name="_csrf" value="{{ CSRF_TOKEN }}">
+        <div class="form-row">
+          <div><label>你的独立风险判断（先于结论填写·用于人机比对）</label>
+            <select name="human_band">
+              <option value="">— 请选择 —</option>
+              <option>高</option><option>中</option><option>低</option><option>不确定</option>
+            </select></div>
+          <div><label>复核结论（允许与模型意见不同）</label>
+            <select name="decision">{% for d in decisions %}<option>{{ d }}</option>{% endfor %}</select></div>
+        </div>
+        <div class="form-row"><div style="flex:1"><label>理由与业务背景（必填·入审计）</label>
+          <textarea id="reviewReason" name="reason" style="min-height:70px" placeholder="例如：已知该员工家属随迁，正在沟通远程办公方案…"></textarea></div></div>
+        <button class="btn">提交复核</button>
+      </form>
+      {% if reviews %}
+      <table style="margin-top:12px"><tr><th>时间</th><th>复核人</th><th>人工判断</th><th>结论</th><th>理由</th></tr>
+        {% for r in reviews %}<tr><td>{{ r.created_at[:16] }}</td><td>{{ r.reviewer }}</td><td>{{ r.human_band or '—' }}</td><td>{{ r.decision }}</td><td>{{ r.reason }}</td></tr>{% endfor %}
+      </table>
+      <p class="note">人工独立判断与模型分层的分歧样本将进入「方案说明-人机比对」，用于阈值与规则的下一轮迭代（模型反馈闭环）。</p>
+      {% endif %}
+    </div>
+    <div class="panel">
+      <h3>建议行动（按驱动因素匹配 · 附研究依据）</h3>
+      {% for a in suggestions %}
+      <div class="driver"><div class="rank" style="background:var(--accent)">{{ loop.index }}</div>
+        <div><div class="t">{{ a.name }} <small>（{{ a.level }}级）</small></div>
+        <div class="e">{{ a.how }}</div>
+        <div class="evidence">依据：{{ a.evidence }} · 观察指标：{{ a.metric }}</div></div></div>
+      {% endfor %}
+      {% if c.status == '已确认' %}
+      <form method="post" action="{{ url_for('action_create', case_id=c.id) }}"><input type="hidden" name="_csrf" value="{{ CSRF_TOKEN }}">
+        <div class="form-row">
+          <div><label>行动类型</label><select name="action_type">
+            {% for a in suggestions %}<option value="{{ a.key }}">{{ a.name }}</option>{% endfor %}</select></div>
+          <div><label>负责人</label><input name="owner" placeholder="HRBP-张三"></div>
+          <div><label>截止日期</label><input type="date" name="due_date"></div>
+        </div>
+        <div class="form-row"><div style="flex:1"><label>业务目标</label><input name="goal" style="width:100%" placeholder="留空使用行动库默认做法"></div></div>
+        <button class="btn">创建行动计划</button>
+      </form>
+      {% else %}
+      <p class="note">案例须复核为「已确认」后方可创建个体级行动（人始终在环）。</p>
+      {% endif %}
+      {% if acts %}
+      <table style="margin-top:12px"><tr><th>行动</th><th>负责人</th><th>截止</th><th>状态</th></tr>
+        {% for a in acts %}<tr><td>{{ a.title }}</td><td>{{ a.owner }}</td><td>{{ a.due_date }}</td><td><span class="badge status">{{ a.status }}</span></td></tr>{% endfor %}
+      </table>
+      {% endif %}
+    </div>
+  </div>
+</div>
+<script>
+const reviewDraft = {{ review_reason_draft|tojson }};
+function useReviewDraft(){
+  const box=document.getElementById('reviewReason');
+  box.value=reviewDraft;
+  box.focus();
+}
+</script>
+{% endblock %}

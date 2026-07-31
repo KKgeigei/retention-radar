@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}行动中心{% endblock %}
+{% block content %}
+<h1>行动中心</h1>
+<p class="sub">留任行动的创建、跟踪与效果观察。{% if is_mgr %}（当前角色仅可见组织级行动，不含个体信息）{% endif %}</p>
+<div class="cards">
+  <div class="card"><div class="k">进行中</div><div class="v">{{ stats.open }}</div></div>
+  <div class="card md"><div class="k">逾期</div><div class="v">{{ stats.overdue }}</div></div>
+  <div class="card lo"><div class="k">已完成</div><div class="v">{{ stats.done }}</div></div>
+  <div class="card"><div class="k">已覆盖个体案例</div><div class="v">{{ effect.covered_cases }}</div><div class="d">高风险案例共 {{ effect.high_cases }}</div></div>
+</div>
+
+<div class="panel">
+  <h3>行动列表</h3>
+  <table>
+    <tr><th>行动</th><th>对象</th><th>目标</th><th>负责人</th><th>截止日期</th><th>状态</th><th>结果摘要</th>{% if not is_mgr %}<th>操作</th>{% endif %}</tr>
+    {% for a in acts %}
+    <tr>
+      <td><b>{{ a.title }}</b><br><small style="color:var(--muted)">观察指标：{{ a.metric }}</small></td>
+      <td>{% if a.case_id %}{% if is_mgr %}（个体·无权限）{% else %}<a href="{{ url_for('case_detail', case_id=a.case_id) }}">案例#{{ a.case_id }}</a>{% endif %}{% else %}{{ a.org_target }}{% endif %}</td>
+      {% set goal = a.goal or '' %}
+      <td style="max-width:260px">{{ goal[:80] }}{% if goal|length>80 %}…{% endif %}</td>
+      <td>{{ a.owner or '—' }}</td><td>{{ a.due_date or '—' }}</td>
+      <td><span class="badge status">{{ a.status }}</span></td>
+      <td>{{ a.outcome or '—' }}</td>
+      {% if not is_mgr and (not u.org_scope or u.org_scope == 'ALL' or (a.case_id and a.id in editable_action_ids) or (not a.case_id and a.org_target == u.org_scope)) %}
+      <td>
+        <form method="post" action="{{ url_for('action_update', action_id=a.id) }}" class="inline" style="display:flex;gap:6px"><input type="hidden" name="_csrf" value="{{ CSRF_TOKEN }}">
+          <select name="status">
+            {% for st in ['进行中','已完成','已取消','草稿'] %}<option {{ 'selected' if a.status==st }}>{{ st }}</option>{% endfor %}
+          </select>
+          <input name="outcome" placeholder="结果摘要（关闭必填）" value="{{ a.outcome }}" style="width:150px">
+          <button class="btn small">更新</button>
+        </form>
+      </td>
+      {% endif %}
+    </tr>
+    {% else %}
+    <tr><td colspan="8" style="color:var(--muted)">暂无行动。可在案例详情（个体级）或风险洞察页（组织级）创建。</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="panel">
+  <h3>效果观察（相关变化 · 非因果证明）</h3>
+  <div class="cards" style="margin-bottom:10px">
+    <div class="card"><div class="k">复核确认 → 已建行动</div><div class="v">{{ effect.covered_cases }}/{{ effect.confirmed }}</div><div class="d">干预漏斗：确认 {{ effect.confirmed }} · 行动 {{ effect.covered_cases }} · 完成 {{ effect.done }}</div></div>
+    <div class="card"><div class="k">干预组基线风险</div><div class="v">{{ effect.avg_covered or '—' }}</div><div class="d">已建行动案例的当期均值</div></div>
+    <div class="card"><div class="k">未干预中高风险均值</div><div class="v">{{ effect.avg_uncovered or '—' }}</div><div class="d">同类对照（未建行动）</div></div>
+  </div>
+  <p class="note">{{ effect.note }}</p>
+</div>
+
+<div class="panel">
+  <h3>预置行动库（每类附公开研究依据）</h3>
+  {% for a in action_library %}
+  <div class="driver"><div class="rank" style="background:var(--accent)">{{ loop.index }}</div>
+    <div><div class="t">{{ a.name }}（{{ a.level }}级）</div>
+    <div class="e">{{ a.how }}</div>
+    <div class="evidence">依据：{{ a.evidence }} · 观察指标：{{ a.metric }}</div></div></div>
+  {% endfor %}
+</div>
+{% endblock %}
